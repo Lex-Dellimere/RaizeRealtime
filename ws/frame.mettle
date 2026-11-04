@@ -23,7 +23,7 @@
 // connection's job (they need state across frames); see utf8.mettle.
 
 import "std/mem";
-import "../str/str";
+import "raize_core/str/str";
 
 export const RZ_WS_OP_CONT: int32 = 0;
 export const RZ_WS_OP_TEXT: int32 = 1;

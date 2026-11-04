@@ -1,7 +1,7 @@
 // Tests for raize/ws/conn: the connection state machine, fed client frames.
 
 import "std/mem";
-import "../str/str";
+import "raize_core/str/str";
 import "frame";
 import "conn";
 

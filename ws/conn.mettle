@@ -24,7 +24,7 @@
 //     is done at once: RFC 6455 §7.1.7 "fail the WebSocket connection".
 
 import "std/mem";
-import "../str/str";
+import "raize_core/str/str";
 import "frame";
 import "utf8";
 

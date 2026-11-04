@@ -16,10 +16,10 @@
 // `Sec-WebSocket-Version: 13` on the refusal (rz_ws_refuse does it).
 
 import "std/mem";
-import "../str/str";
-import "../context/header";
-import "../context/request";
-import "../context/response";
+import "raize_core/str/str";
+import "raize_core/context/header";
+import "raize_core/context/request";
+import "raize_core/context/response";
 import "sha1";
 
 export const RZ_WS_GUID: string = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";

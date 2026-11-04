@@ -9,7 +9,7 @@
 // and runs the broadcast on the hub thread through rz_hub_post_call.
 
 import "std/mem";
-import "../str/str";
+import "raize_core/str/str";
 import "../hub/hub";
 import "wire";
 import "types";

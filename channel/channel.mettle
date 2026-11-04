@@ -22,8 +22,8 @@
 // data): a client speaking another protocol gets a clear answer, not silence.
 
 import "std/mem";
-import "../str/str";
-import "../context/context";
+import "raize_core/str/str";
+import "raize_core/context/context";
 import "../hub/hub";
 import "../ws/frame";
 import "wire";

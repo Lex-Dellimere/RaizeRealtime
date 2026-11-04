@@ -22,9 +22,9 @@
 // join_ref and ref are kept as raw JSON (`"3"` or `null`) because the server
 // only ever echoes them; topic and event are decoded strings.
 
-import "../str/str";
-import "../context/arena";
-import "../context/json";
+import "raize_core/str/str";
+import "raize_core/context/arena";
+import "raize_core/context/json";
 
 export const RZ_CHAN_MAX_TOPIC: int64 = 256;
 export const RZ_CHAN_MAX_EVENT: int64 = 128;

@@ -1,7 +1,7 @@
 // Tests for raize/ws/frame. Vectors from RFC 6455 §5.7 where one exists.
 
 import "std/mem";
-import "../str/str";
+import "raize_core/str/str";
 import "frame";
 
 // Writes the bytes spelled by `hex` ("81 05 48", spaces ignored) into p.

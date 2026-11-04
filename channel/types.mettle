@@ -24,8 +24,8 @@
 // Files: types (this), members (table + push/broadcast), channel (router,
 // dispatch, public setup).
 
-import "../str/str";
-import "../context/arena";
+import "raize_core/str/str";
+import "raize_core/context/arena";
 import "../hub/hub";
 
 export const RZ_CHAN_MAX_DEFS: int32 = 16;
