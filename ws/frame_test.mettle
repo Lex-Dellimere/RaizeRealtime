@@ -4,7 +4,6 @@ import "std/mem";
 import "raize_core/str/str";
 import "frame";
 
-// Writes the bytes spelled by `hex` ("81 05 48", spaces ignored) into p.
 fn rz_wst_set(p: uint8*, hex: string) -> int64 {
   var n: int64 = 0;
   var i: int64 = 0;
@@ -32,7 +31,6 @@ fn rz_wst_set(p: uint8*, hex: string) -> int64 {
   if (!rz_str_eq(rz_str_view(&b[2], 5), "Hello")) { return 4; }
   // A client must mask: the same bytes from a client are a protocol error.
   if (rz_ws_frame_parse(&b[0], n, 1024, true, &f) != RZ_WS_E_PROTOCOL) { return 5; }
-  // Every proper prefix needs more bytes.
   var k: int64 = 0;
   while (k < n) {
     if (rz_ws_frame_parse(&b[0], k, 1024, false, &f) != RZ_WS_NEED_MORE) { return 6; }
@@ -77,7 +75,6 @@ fn rz_wst_set(p: uint8*, hex: string) -> int64 {
   n = rz_wst_set(&b[0], "89 05 48 65 6c 6c 6f");
   if (rz_ws_frame_parse(&b[0], n, 1024, false, &f) != RZ_WS_FRAME_OK) { return 5; }
   if (f.opcode != RZ_WS_OP_PING) { return 6; }
-  // A fragmented ping, and a 126-byte ping, are protocol errors.
   b[0] = (uint8)0x09;
   if (rz_ws_frame_parse(&b[0], n, 1024, false, &f) != RZ_WS_E_PROTOCOL) { return 7; }
   rz_wst_set(&b[0], "89 7e 00 7e");
@@ -88,19 +85,19 @@ fn rz_wst_set(p: uint8*, hex: string) -> int64 {
 @test fn t_rz_ws_parse_rejects() -> int32 {
   var b: uint8[16];
   var f: RzWsFrame;
-  rz_wst_set(&b[0], "c1 00");                    // RSV1
+  rz_wst_set(&b[0], "c1 00");
   if (rz_ws_frame_parse(&b[0], 2, 1024, false, &f) != RZ_WS_E_PROTOCOL) { return 1; }
-  rz_wst_set(&b[0], "83 00");                    // opcode 3
+  rz_wst_set(&b[0], "83 00");
   if (rz_ws_frame_parse(&b[0], 2, 1024, false, &f) != RZ_WS_E_PROTOCOL) { return 2; }
-  rz_wst_set(&b[0], "82 7e 00 05");        // 16-bit length for 5
+  rz_wst_set(&b[0], "82 7e 00 05");
   if (rz_ws_frame_parse(&b[0], 4, 1024, false, &f) != RZ_WS_E_PROTOCOL) { return 3; }
-  rz_wst_set(&b[0], "82 7f 80 00 00 00 00 00 00 00");   // top bit set
+  rz_wst_set(&b[0], "82 7f 80 00 00 00 00 00 00 00");
   if (rz_ws_frame_parse(&b[0], 10, 1024, false, &f) != RZ_WS_E_PROTOCOL) { return 4; }
-  rz_wst_set(&b[0], "82 7f 00 00 00 00 00 00 01 00"); // 64-bit for 256
+  rz_wst_set(&b[0], "82 7f 00 00 00 00 00 00 01 00");
   if (rz_ws_frame_parse(&b[0], 10, 1024, false, &f) != RZ_WS_E_PROTOCOL) { return 5; }
-  rz_wst_set(&b[0], "82 7e 04 01");        // 1025 > max 1024
+  rz_wst_set(&b[0], "82 7e 04 01");
   if (rz_ws_frame_parse(&b[0], 4, 1024, false, &f) != RZ_WS_E_TOO_BIG) { return 6; }
-  rz_wst_set(&b[0], "82 7f 00 00 01 00 00 00 00 00");    // 2^40
+  rz_wst_set(&b[0], "82 7f 00 00 01 00 00 00 00 00");
   if (rz_ws_frame_parse(&b[0], 10, 1 << 30, false, &f) != RZ_WS_E_TOO_BIG) { return 7; }
   return 0;
 }
@@ -114,8 +111,6 @@ fn rz_wst_set(p: uint8*, hex: string) -> int64 {
   if (h[1] != (uint8)0x7E || h[2] != (uint8)1 || h[3] != (uint8)0) { return 4; }
   if (rz_ws_frame_head(true, RZ_WS_OP_BINARY, 65536, &h[0], 16) != 10) { return 5; }
   if (h[1] != (uint8)0x7F || h[7] != (uint8)1 || h[9] != (uint8)0) { return 6; }
-  // The parser reads back what the encoder wrote (head only: n = head + len
-  // is not available, so check NEED_MORE then the declared sizes).
   if (rz_ws_frame_parse(&h[0], 10, 1 << 20, false, &f) != RZ_WS_NEED_MORE) { return 7; }
   if (f.payload_len != 65536 || f.head_len != 10) { return 8; }
   if (rz_ws_frame_head(true, RZ_WS_OP_PING, 126, &h[0], 16) != -1) { return 9; }

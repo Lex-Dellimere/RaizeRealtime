@@ -1,18 +1,4 @@
-// raize/hub/loop — the hub thread.
-//
-// Everything in this file runs on the hub thread only (the mailbox is the way
-// in from elsewhere). Per epoll wakeup:
-//
-//   1. readable slots: recv until EAGAIN, feed RzWsConn, which calls the
-//      route's on_message for each complete message
-//   2. mailbox: adopt handed-over sockets, deliver cross-thread sends,
-//      broadcasts and closes
-//   3. flush: write every slot's pending output; close slots that are done
-//      and drained; ask for EPOLLOUT only while output is pending
-//
-// The flush pass walks the slot table. That is O(max_conns) per wakeup, which
-// is fine at the default 1024 and is the first thing to replace (a dirty
-// list) when a profile says so.
+// raize/hub/loop: the hub thread.
 
 import "std/mem";
 import "std/thread";
@@ -205,7 +191,7 @@ fn rz_hub_sweep(hub: RzHub*, now_ms: int64) {
     var s: RzHubSlot* = &hub->slots[i];
     if (s->used && hub->opts.idle_ms > 0 && now_ms - s->last_ms > (int64)hub->opts.idle_ms) {
       rz_ws_conn_close(s->ws, RZ_WS_CLOSE_GOING_AWAY, "idle");
-      s->last_ms = now_ms;    // one close per idle period, then the peer's reply
+      s->last_ms = now_ms;
     }
     if (s->used) { rz_hub_flush(hub, s); }
     i = i + 1;
@@ -232,7 +218,6 @@ export fn rz_hub_thread_main(arg: cstring) -> uint32 {
     }
     rz_hub_sweep(hub, now_ms);
   }
-  // Shutdown: tell every peer, then drop the sockets.
   var i: int32 = 0;
   while (i < hub->opts.max_conns) {
     var s: RzHubSlot* = &hub->slots[i];

@@ -1,12 +1,4 @@
-// raize/ws/sha1 — SHA-1 (RFC 3174), for the WebSocket handshake only.
-//
-// RFC 6455 §4.2.2 derives Sec-WebSocket-Accept from SHA-1 of the client key
-// plus a fixed GUID. That is the only use: SHA-1 is broken for collision
-// resistance and must not be used for anything that needs a secure hash.
-//
-// One call hashes one contiguous input; there is no streaming state because
-// the handshake input is at most a few dozen bytes. No allocation: the
-// padded tail is built in a 128-byte stack block.
+// raize/ws/sha1: SHA-1 (RFC 3174), for the WebSocket handshake only.
 
 import "std/mem";
 
@@ -85,8 +77,6 @@ export fn rz_sha1(p: uint8*, n: int64, out: uint8*) -> int32 {
     off = off + 64;
   }
 
-  // Tail: the remaining bytes, 0x80, zeros, then the bit length (big-endian
-  // 64-bit) in the last 8 bytes of one or two blocks.
   var tail: uint8[128];
   memset((rawptr)&tail[0], 0, 128);
   var rest: int64 = n - off;
@@ -115,9 +105,7 @@ export fn rz_sha1(p: uint8*, n: int64, out: uint8*) -> int32 {
   return 0;
 }
 
-// ---------------------------------------------------------------------------
 // Tests: RFC 3174 §7.3 vectors, plus the one- and two-block padding edges.
-// ---------------------------------------------------------------------------
 
 fn rz_sha1_hex_eq(d: uint8*, want: string) -> bool {
   var digits: string = "0123456789abcdef";
@@ -144,13 +132,11 @@ fn rz_sha1_hex_eq(d: uint8*, want: string) -> bool {
 }
 
 @test fn t_rz_sha1_block_edges() -> int32 {
-  // 64 'a's: one full block, then a padding-only block.
   var buf: uint8[64];
   memset((rawptr)&buf[0], 97, 64);
   var d: uint8[20];
   rz_sha1(&buf[0], 64, &d[0]);
   if (!rz_sha1_hex_eq(&d[0], "0098ba824b5c16427bd7a1122a5a442a25ec644d")) { return 1; }
-  // 55 'a's: the length still fits the first block.
   rz_sha1(&buf[0], 55, &d[0]);
   if (!rz_sha1_hex_eq(&d[0], "c1c8bbdc22796e28c0e15163d20899b65621d65a")) { return 2; }
   if (rz_sha1(0, 3, &d[0]) != -1) { return 3; }

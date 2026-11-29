@@ -1,19 +1,4 @@
-// raize/ws/handshake — the opening handshake (RFC 6455 §4.2).
-//
-// Two pure steps, no socket:
-//
-//   rz_ws_check_upgrade  decides whether a parsed request is a valid
-//                        WebSocket upgrade, and if not, which HTTP status
-//                        refuses it (400, 405 or 426).
-//   rz_ws_write_101      appends the `101 Switching Protocols` head to a
-//                        buffer, including Sec-WebSocket-Accept.
-//
-// The 101 head is written here rather than by rz_resp_serialize_head because
-// that serializer owns Content-Length and Connection, and a 101 must carry
-// neither a length nor `Connection: keep-alive`.
-//
-// A 426 must tell the client which version we speak, so its caller sets
-// `Sec-WebSocket-Version: 13` on the refusal (rz_ws_refuse does it).
+// raize/ws/handshake: the opening handshake (RFC 6455 §4.2).
 
 import "std/mem";
 import "raize_core/str/str";
@@ -24,8 +9,8 @@ import "sha1";
 
 export const RZ_WS_GUID: string = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 export const RZ_WS_VERSION: string = "13";
-export const RZ_WS_ACCEPT_LEN: int64 = 28;    // base64 of a 20-byte SHA-1
-export const RZ_WS_KEY_LEN: int64 = 24;       // base64 of a 16-byte nonce
+export const RZ_WS_ACCEPT_LEN: int64 = 28;  // base64 of a 20-byte SHA-1
+export const RZ_WS_KEY_LEN: int64 = 24;
 
 export const RZ_WS_UPGRADE_OK: int32 = 0;
 
@@ -36,7 +21,7 @@ fn rz_ws_b64_char(v: int32) -> uint8 {
 
 fn rz_ws_b64_valid(c: int32) -> bool {
   if (rz_char_is_alpha(c) || rz_char_is_digit(c)) { return true; }
-  return c == 43 || c == 47;    // '+' '/'
+  return c == 43 || c == 47;
 }
 
 // Encodes n bytes as padded base64 into out. Returns the view, or empty when
@@ -54,7 +39,7 @@ fn rz_ws_b64(p: uint8*, n: int64, out: uint8*, cap: int64) -> string {
     if (i + 2 < n) { b2 = (int32)p[i + 2]; }
     out[o] = rz_ws_b64_char(b0 >> 2);
     out[o + 1] = rz_ws_b64_char(((b0 & 3) << 4) | (b1 >> 4));
-    out[o + 2] = (uint8)61;    // '='
+    out[o + 2] = (uint8)61;
     out[o + 3] = (uint8)61;
     if (i + 1 < n) { out[o + 2] = rz_ws_b64_char(((b1 & 15) << 2) | (b2 >> 6)); }
     if (i + 2 < n) { out[o + 3] = rz_ws_b64_char(b2 & 63); }
@@ -76,11 +61,10 @@ export fn rz_ws_key_ok(key: string) -> bool {
   return key.chars[22] == (uint8)61 && key.chars[23] == (uint8)61;
 }
 
-// Sec-WebSocket-Accept for `key`: base64(sha1(key + GUID)). `out` needs
 // RZ_WS_ACCEPT_LEN bytes. Returns a view into `out`, or empty on bad input.
 export fn rz_ws_accept_key(key: string, out: uint8*, cap: int64) -> string {
   if (!rz_ws_key_ok(key)) { return rz_str_empty(); }
-  var joined: uint8[64];     // 24-byte key + 36-byte GUID
+  var joined: uint8[64];
   memcpy((rawptr)&joined[0], (rawptr)key.chars, RZ_WS_KEY_LEN);
   memcpy((rawptr)&joined[24], (rawptr)RZ_WS_GUID.chars, (int64)RZ_WS_GUID.length);
   var digest: uint8[20];
@@ -88,9 +72,6 @@ export fn rz_ws_accept_key(key: string, out: uint8*, cap: int64) -> string {
   return rz_ws_b64(&digest[0], 20, out, cap);
 }
 
-// Decides an upgrade from the verb and headers. Returns RZ_WS_UPGRADE_OK, or
-// the status to refuse with: 405 (not GET), 426 (wrong or missing version),
-// 400 (anything else malformed).
 export fn rz_ws_check_headers(verb: string, items: RzHeader*, count: int32) -> int32 {
   if (!rz_str_eq(verb, "GET")) { return 405; }
   if (!rz_header_has_token(rz_header_get(items, count, "upgrade"), "websocket")) { return 400; }
@@ -108,7 +89,6 @@ export fn rz_ws_check_upgrade(req: RzRequest*) -> int32 {
   return rz_ws_check_headers(req->verb, req->headers, req->header_count);
 }
 
-// Builds the refusal for a status from rz_ws_check_upgrade into `res`.
 export fn rz_ws_refuse(res: RzResponse*, status: int32) -> int32 {
   if (res == 0) { return -1; }
   if (status == 426) { rz_resp_header_set(res, "Sec-WebSocket-Version", RZ_WS_VERSION); }
@@ -117,9 +97,6 @@ export fn rz_ws_refuse(res: RzResponse*, status: int32) -> int32 {
   return rz_resp_text(res, status, "websocket upgrade refused\n");
 }
 
-// Appends the 101 head for `key` (already checked) to `out`. `protocol`, when
-// non-empty, is echoed as Sec-WebSocket-Protocol. Returns bytes appended, or
-// -1 when the key is invalid.
 export fn rz_ws_write_101(key: string, protocol: string, out: RzBuf*) -> int64 {
   if (out == 0) { return -1; }
   var abuf: uint8[32];
@@ -140,10 +117,6 @@ export fn rz_ws_write_101(key: string, protocol: string, out: RzBuf*) -> int64 {
   rz_buf_add(out, "Server: raize\r\n\r\n");
   return out->len - start;
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 @test fn t_rz_ws_accept_rfc_example() -> int32 {
   var out: uint8[32];

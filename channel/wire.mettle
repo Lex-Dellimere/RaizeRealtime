@@ -1,26 +1,4 @@
-// raize/channel/wire — Phoenix channel messages (serializer v2), in and out.
-//
-// Every text frame on a channel socket is one JSON array:
-//
-//   [join_ref, ref, topic, event, payload]
-//
-//   join_ref  the ref of the join that opened this channel (string or null)
-//   ref       this message's ref, echoed in the reply (string or null)
-//   topic     "room:lobby"; "phoenix" for the socket-level heartbeat
-//   event     "phx_join", "phx_leave", "heartbeat", or an app event
-//   payload   any JSON value, usually an object
-//
-// Server to client:
-//
-//   reply      [join_ref, ref, topic, "phx_reply", {"status": "ok", "response": {...}}]
-//   push       [join_ref, null, topic, event, payload]
-//   broadcast  [null, null, topic, event, payload]
-//   error      [join_ref, join_ref, topic, "phx_error", {}]
-//   close      [join_ref, join_ref, topic, "phx_close", {}]
-//
-// This is exactly what phoenix.js speaks, so its client is a drop-in.
-// join_ref and ref are kept as raw JSON (`"3"` or `null`) because the server
-// only ever echoes them; topic and event are decoded strings.
+// raize/channel/wire: Phoenix channel messages (serializer v2), in and out.
 
 import "raize_core/str/str";
 import "raize_core/context/arena";
@@ -30,11 +8,11 @@ export const RZ_CHAN_MAX_TOPIC: int64 = 256;
 export const RZ_CHAN_MAX_EVENT: int64 = 128;
 
 export struct RzChanMsg {
-  join_ref: string;     // raw JSON
-  ref: string;          // raw JSON
-  topic: string;        // decoded
-  event: string;        // decoded
-  payload: string;      // raw JSON
+  join_ref: string;
+  ref: string;
+  topic: string;
+  event: string;
+  payload: string;
 }
 
 fn rz_chan_ref_ok(raw: string) -> bool {
@@ -51,9 +29,6 @@ fn rz_chan_str(raw: string, arena: RzArena*, max: int64, out: string*) -> bool {
   return true;
 }
 
-// Decodes one message. Strings that need unescaping are copied into `arena`;
-// everything else is a view into `text`. Returns false when the frame is not
-// a well-formed 5-element v2 message.
 export fn rz_chan_decode(text: string, arena: RzArena*, out: RzChanMsg*) -> bool {
   if (out == 0) { return false; }
   var topic_raw: string = rz_str_empty();
@@ -84,8 +59,6 @@ fn rz_chan_raw_or_null(b: RzBuf*, raw: string) {
   }
 }
 
-// Appends [join_ref, ref, topic, event, payload]. An empty raw ref or payload
-// is written as null / {}.
 export fn rz_chan_encode(b: RzBuf*, join_ref: string, ref: string, topic: string, event: string, payload: string) {
   rz_buf_add_byte(b, 91);
   rz_chan_raw_or_null(b, join_ref);
@@ -120,10 +93,6 @@ export fn rz_chan_reply(b: RzBuf*, m: RzChanMsg*, status: string, response: stri
   rz_chan_encode(b, m->join_ref, m->ref, m->topic, "phx_reply", rz_buf_str(p));
   rz_buf_free(p);
 }
-
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
 
 @test fn t_rz_chan_decode() -> int32 {
   var a: RzArena* = rz_arena_new();

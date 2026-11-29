@@ -20,7 +20,6 @@ fn rz_wst_on_message(ctx: rawptr, op: int32, payload: string) -> int32 {
   return 0;
 }
 
-// Appends a masked client frame (key 01 02 03 04).
 fn rz_wst_client(b: RzBuf*, fin: bool, op: int32, payload: string) {
   var n: int64 = (int64)payload.length;
   var b0: int32 = op;
@@ -41,7 +40,6 @@ fn rz_wst_client(b: RzBuf*, fin: bool, op: int32, payload: string) {
   rz_ws_unmask(b->data + start, n, &key[0], 0);
 }
 
-// Reads the first server frame in c->out: its opcode, and for a close its code.
 fn rz_wst_out_frame(c: RzWsConn*, skip: int32, out_code: int32*) -> int32 {
   var off: int64 = 0;
   var i: int32 = 0;
@@ -78,7 +76,6 @@ fn rz_wst_end(c: RzWsConn*, log: RzWstLog*, b: RzBuf*) {
   var fail: int32 = 0;
   rz_wst_client(b, true, RZ_WS_OP_TEXT, "Hello");
   rz_wst_client(b, true, RZ_WS_OP_BINARY, "World!");
-  // One byte at a time: nothing is delivered early, both arrive in order.
   var i: int64 = 0;
   while (i < b->len) {
     if (rz_ws_conn_feed(c, b->data + i, 1) != 0) { fail = 1; }
@@ -116,7 +113,7 @@ fn rz_wst_end(c: RzWsConn*, log: RzWstLog*, b: RzBuf*) {
   var b: RzBuf* = rz_buf_new();
   var fail: int32 = 0;
   var payload: uint8[2];
-  payload[0] = (uint8)0x0F;    // 4000
+  payload[0] = (uint8)0x0F;
   payload[1] = (uint8)0xA0;
   rz_wst_client(b, true, RZ_WS_OP_CLOSE, rz_str_view(&payload[0], 2));
   rz_wst_client(b, true, RZ_WS_OP_TEXT, "after close");
@@ -143,7 +140,6 @@ fn rz_wst_end(c: RzWsConn*, log: RzWstLog*, b: RzBuf*) {
   b->len = 0;
   rz_wst_client(b, true, RZ_WS_OP_CLOSE, "");
   if (fail == 0 && rz_ws_conn_feed(c, b->data, b->len) != 1) { fail = 4; }
-  // Exactly one close frame went out: ours.
   var code: int32 = 0;
   if (fail == 0 && (rz_wst_out_frame(c, 0, &code) != RZ_WS_OP_CLOSE || code != 1001)) { fail = 5; }
   if (fail == 0 && rz_wst_out_frame(c, 1, 0) != -1) { fail = 6; }
@@ -151,7 +147,6 @@ fn rz_wst_end(c: RzWsConn*, log: RzWstLog*, b: RzBuf*) {
   return fail;
 }
 
-// Feeds `frames` to a fresh connection and returns the close code it sent.
 fn rz_wst_fail_code(b: RzBuf*, max: int64) -> int32 {
   var log: RzWstLog;
   var c: RzWsConn* = rz_wst_new(&log, max);
@@ -168,10 +163,10 @@ fn rz_wst_fail_code(b: RzBuf*, max: int64) -> int32 {
 @test fn t_rz_ws_conn_failures() -> int32 {
   var b: RzBuf* = rz_buf_new();
   var fail: int32 = 0;
-  rz_wst_client(b, true, RZ_WS_OP_CONT, "x");                     // CONT with no message
+  rz_wst_client(b, true, RZ_WS_OP_CONT, "x");
   if (rz_wst_fail_code(b, 0) != 1002) { fail = 1; }
   rz_wst_client(b, false, RZ_WS_OP_TEXT, "a");
-  rz_wst_client(b, true, RZ_WS_OP_TEXT, "b");                     // TEXT inside a message
+  rz_wst_client(b, true, RZ_WS_OP_TEXT, "b");
   if (fail == 0 && rz_wst_fail_code(b, 0) != 1002) { fail = 2; }
   var bad: uint8[2];
   bad[0] = (uint8)0xC0;
@@ -179,11 +174,11 @@ fn rz_wst_fail_code(b: RzBuf*, max: int64) -> int32 {
   rz_wst_client(b, true, RZ_WS_OP_TEXT, rz_str_view(&bad[0], 2));
   if (fail == 0 && rz_wst_fail_code(b, 0) != 1007) { fail = 3; }
   rz_wst_client(b, false, RZ_WS_OP_BINARY, "abc");
-  rz_wst_client(b, true, RZ_WS_OP_CONT, "def");                   // 6 > max 4
+  rz_wst_client(b, true, RZ_WS_OP_CONT, "def");
   if (fail == 0 && rz_wst_fail_code(b, 4) != 1009) { fail = 4; }
   var one: uint8[1];
   one[0] = (uint8)3;
-  rz_wst_client(b, true, RZ_WS_OP_CLOSE, rz_str_view(&one[0], 1));   // 1-byte close
+  rz_wst_client(b, true, RZ_WS_OP_CLOSE, rz_str_view(&one[0], 1));
   if (fail == 0 && rz_wst_fail_code(b, 0) != 1002) { fail = 5; }
   rz_buf_free(b);
   return fail;

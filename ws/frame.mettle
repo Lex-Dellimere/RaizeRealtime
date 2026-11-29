@@ -1,26 +1,4 @@
-// raize/ws/frame — WebSocket frames (RFC 6455 §5), decode and encode.
-//
-// Pure functions over bytes, like the HTTP parser: the socket layer feeds a
-// buffer, rz_ws_frame_parse says "need more", "here is one frame" or "close
-// the connection with this code". It never allocates and never reads past n.
-//
-//   0                   1                   2                   3
-//   +-+-+-+-+-------+-+-------------+-------------------------------+
-//   |F|R|R|R| opcode|M| Payload len |    Extended payload length    |
-//   |I|S|S|S|  (4)  |A|     (7)     |             (16/64)           |
-//   +-+-+-+-+-------+-+-------------+ - - - - - - - - - - - - - - - +
-//   |     masking key (0 or 4 bytes)  |          payload ...         |
-//
-// Rules enforced here (each a protocol error, close 1002, unless noted):
-//   * RSV1-3 must be 0 (no extensions are negotiated).
-//   * Opcodes 3-7 and 11-15 are reserved.
-//   * Control frames (close/ping/pong) are unfragmented and <= 125 bytes.
-//   * Frames from a client must be masked; a server's frames are not.
-//   * Lengths use the minimal encoding, and a 64-bit length has its top bit 0.
-//   * A payload larger than the caller's max is 1009 (message too big).
-//
-// Reassembly of fragmented messages and UTF-8 checks of text messages are the
-// connection's job (they need state across frames); see utf8.mettle.
+// raize/ws/frame: WebSocket frames (RFC 6455 §5), decode and encode.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -33,15 +11,13 @@ export const RZ_WS_OP_PING: int32 = 9;
 export const RZ_WS_OP_PONG: int32 = 10;
 
 export const RZ_WS_MAX_CONTROL: int64 = 125;
-export const RZ_WS_MAX_HEAD: int64 = 14;          // 2 + 8 + 4
+export const RZ_WS_MAX_HEAD: int64 = 14;
 
-// Parse results.
 export const RZ_WS_NEED_MORE: int32 = 0;
 export const RZ_WS_FRAME_OK: int32 = 1;
-export const RZ_WS_E_PROTOCOL: int32 = 2;         // close 1002
-export const RZ_WS_E_TOO_BIG: int32 = 3;          // close 1009
+export const RZ_WS_E_PROTOCOL: int32 = 2;
+export const RZ_WS_E_TOO_BIG: int32 = 3;
 
-// Close codes the framework sends.
 export const RZ_WS_CLOSE_NORMAL: int32 = 1000;
 export const RZ_WS_CLOSE_GOING_AWAY: int32 = 1001;
 export const RZ_WS_CLOSE_PROTOCOL: int32 = 1002;
@@ -49,16 +25,16 @@ export const RZ_WS_CLOSE_BAD_DATA: int32 = 1007;
 export const RZ_WS_CLOSE_POLICY: int32 = 1008;
 export const RZ_WS_CLOSE_TOO_BIG: int32 = 1009;
 export const RZ_WS_CLOSE_ERROR: int32 = 1011;
-export const RZ_WS_CLOSE_NONE: int32 = 1005;      // received an empty close
+export const RZ_WS_CLOSE_NONE: int32 = 1005;
 
 export struct RzWsFrame {
   fin: bool;
   opcode: int32;
   masked: bool;
   mask: uint8[4];
-  head_len: int64;       // bytes before the payload
+  head_len: int64;
   payload_len: int64;
-  frame_len: int64;      // head_len + payload_len: bytes to consume
+  frame_len: int64;
 }
 
 export fn rz_ws_opcode_is_control(op: int32) -> bool {
@@ -70,10 +46,6 @@ fn rz_ws_opcode_known(op: int32) -> bool {
   return op == RZ_WS_OP_CLOSE || op == RZ_WS_OP_PING || op == RZ_WS_OP_PONG;
 }
 
-// Parses one frame header from p[0..n]. On RZ_WS_FRAME_OK, `out` describes the
-// frame and the payload is p[out.head_len .. out.frame_len], still masked
-// (call rz_ws_unmask). `max_payload` bounds a data frame; `from_client`
-// requires the mask bit.
 export fn rz_ws_frame_parse(p: uint8*, n: int64, max_payload: int64, from_client: bool, out: RzWsFrame*) -> int32 {
   if (out == 0 || n < 2 || p == 0) { return RZ_WS_NEED_MORE; }
   memset((rawptr)out, 0, sizeof(RzWsFrame));
@@ -99,8 +71,6 @@ export fn rz_ws_frame_parse(p: uint8*, n: int64, max_payload: int64, from_client
   } else if (len7 == 127) {
     if (n < 10) { return RZ_WS_NEED_MORE; }
     if ((p[2] & (uint8)0x80) != (uint8)0) { return RZ_WS_E_PROTOCOL; }
-    // A length past 2^40 is beyond any bound we accept; refuse it before
-    // shifting it into an int64 that could wrap.
     if (p[2] != (uint8)0 || p[3] != (uint8)0 || p[4] != (uint8)0) { return RZ_WS_E_TOO_BIG; }
     len = 0;
     var i: int64 = 5;
@@ -134,8 +104,6 @@ export fn rz_ws_frame_parse(p: uint8*, n: int64, max_payload: int64, from_client
   return RZ_WS_FRAME_OK;
 }
 
-// XORs n bytes in place with the 4-byte key, starting at key offset `phase`
-// (so a payload can be unmasked in pieces). Returns the next phase.
 export fn rz_ws_unmask(p: uint8*, n: int64, mask: uint8*, phase: int64) -> int64 {
   var i: int64 = 0;
   var k: int64 = phase & 3;
@@ -147,8 +115,6 @@ export fn rz_ws_unmask(p: uint8*, n: int64, mask: uint8*, phase: int64) -> int64
   return k;
 }
 
-// Writes an unmasked (server) frame head for `len` payload bytes into out
-// (RZ_WS_MAX_HEAD bytes suffice). Returns the head length, or -1.
 export fn rz_ws_frame_head(fin: bool, opcode: int32, len: int64, out: uint8*, cap: int64) -> int64 {
   if (out == 0 || len < 0 || cap < RZ_WS_MAX_HEAD) { return -1; }
   if (!rz_ws_opcode_known(opcode)) { return -1; }
@@ -175,7 +141,6 @@ export fn rz_ws_frame_head(fin: bool, opcode: int32, len: int64, out: uint8*, ca
   return 10;
 }
 
-// Appends one complete, unfragmented server frame to `b`.
 export fn rz_ws_frame_append(b: RzBuf*, opcode: int32, payload: string) -> int64 {
   if (b == 0) { return -1; }
   var head: uint8[16];
@@ -186,17 +151,12 @@ export fn rz_ws_frame_append(b: RzBuf*, opcode: int32, payload: string) -> int64
   return h + (int64)payload.length;
 }
 
-// A close code a peer may send (RFC 6455 §7.4): 1000-1003, 1007-1014 and the
-// 3000-4999 registered/private ranges. 1004-1006 and 1015 never appear on the
-// wire.
 export fn rz_ws_close_code_ok(code: int32) -> bool {
   if (code >= 1000 && code <= 1003) { return true; }
   if (code >= 1007 && code <= 1014) { return true; }
   return code >= 3000 && code <= 4999;
 }
 
-// Reads the status code from an (unmasked) close payload: 1005 when empty,
-// -1 when malformed (one byte, or a code that is not allowed on the wire).
 export fn rz_ws_close_code(p: uint8*, n: int64) -> int32 {
   if (n == 0) { return RZ_WS_CLOSE_NONE; }
   if (n == 1 || p == 0) { return -1; }

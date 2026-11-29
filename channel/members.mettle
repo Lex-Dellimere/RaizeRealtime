@@ -1,12 +1,4 @@
-// raize/channel/members — who is joined to what, and sending to them.
-//
-// The member table is a flat array scanned linearly: broadcast cost is
-// O(max_members). That is the honest first version; a topic index is the
-// change to make when a profile asks for it, and nothing outside this file
-// would notice.
-//
-// Hub thread only, except rz_chan_post_broadcast, which copies its arguments
-// and runs the broadcast on the hub thread through rz_hub_post_call.
+// raize/channel/members: who is joined to what, and sending to them.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -33,7 +25,6 @@ export fn rz_chan_free_slot(r: RzChanRouter*) -> int32 {
   return -1;
 }
 
-// A context for member `i` (or for a not-yet-joined slot when `i` < 0).
 export fn rz_chan_ctx(r: RzChanRouter*, sock: int64, topic: string, join_ref: string, state: rawptr) -> RzChanCtx {
   var c: RzChanCtx;
   c.router = r;
@@ -62,17 +53,6 @@ export fn rz_chan_remove(r: RzChanRouter*, i: int32) {
   memset((rawptr)m, 0, sizeof(RzChanMember));
 }
 
-/// The request that opened this member's socket: cookies, peer address and the user
-/// a guard set, copied on the worker at upgrade time.
-///
-/// in:      ctx a channel callback's context (join, handle_in or leave)
-/// returns: the connection (read it with rz_conn_cookie, rz_conn_user, rz_conn_peer),
-///          or 0 when the socket was not opened through rz_chan_upgrade
-/// owns:    nothing; the socket owns it and frees it when it closes (valid during
-///          the callback; do not keep it past leave)
-/// thread:  the hub thread (channel callbacks)
-/// example:
-///   if (!rz_str_eq(rz_conn_cookie(rz_chan_conn(ctx), "sid"), "s3cret")) { return 1; }
 export fn rz_chan_conn(ctx: RzChanCtx*) -> RzConn* {
   if (ctx == 0) { return 0; }
   return ctx->conn;
@@ -86,7 +66,6 @@ export fn rz_chan_reply_json(ctx: RzChanCtx*, json: string) {
   rz_buf_add(ctx->reply, json);
 }
 
-// Pushes an event to this member only.
 export fn rz_chan_push(ctx: RzChanCtx*, event: string, payload: string) -> int32 {
   if (ctx == 0) { return -1; }
   var b: RzBuf* = rz_buf_new();
@@ -119,7 +98,6 @@ export fn rz_chan_broadcast(r: RzChanRouter*, topic: string, event: string, payl
   return rz_chan_fanout(r, topic, event, payload, -1);
 }
 
-// Broadcasts to every member of the context's topic except the sender.
 export fn rz_chan_broadcast_from(ctx: RzChanCtx*, event: string, payload: string) -> int32 {
   if (ctx == 0) { return 0; }
   return rz_chan_fanout(ctx->router, ctx->topic, event, payload, ctx->sock);

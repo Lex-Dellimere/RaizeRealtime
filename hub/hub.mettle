@@ -1,26 +1,4 @@
-// raize/hub — WebSocket connections on one event-loop thread.
-//
-// An app creates one hub, starts it, and mounts WebSocket routes with
-// rz_hub_upgrade from an ordinary router handler:
-//
-//   var hub: RzHub* = rz_hub_new(rz_hub_opts_default());
-//   rz_hub_start(hub);
-//   ...
-//   fn h_socket(ctx: RzContext*) -> int32 {
-//     return rz_hub_upgrade(ctx, g_hub, &g_echo_handler);
-//   }
-//
-// The HTTP worker validates the upgrade, writes the 101 on its own (still
-// blocking) socket, and posts the fd to the hub; then it goes back to
-// accept(). From there on every callback for that socket runs on the hub
-// thread (see types.mettle for the contract).
-//
-// Thread rules for the send API:
-//   rz_hub_send / rz_hub_broadcast / rz_hub_close   hub thread (callbacks)
-//   rz_hub_post_send / rz_hub_post_broadcast /
-//   rz_hub_post_close                               any thread
-// The post_* forms copy the payload and go through the mailbox, so they
-// return false when the mailbox is full instead of blocking.
+// raize/hub: WebSocket connections on one event-loop thread.
 
 import "std/mem";
 import "std/thread";
@@ -50,9 +28,8 @@ export fn rz_hub_new(opts: RzHubOpts) -> RzHub* {
   return hub;
 }
 
-// Records the started thread. Behind a call for the same reason as
-// rz_server_mark_stopped: M0122 is intra-procedural, and the hub is shared
-// with its thread by design (the thread never reads these two fields).
+// Records the started thread. Behind a call for the same reason as rz_server_mark_stopped: M0122 is intra-procedural,
+// and the hub is shared with its thread by design (the thread never reads these two fields).
 fn rz_hub_mark_started(hub: RzHub*, h: int64) {
   hub->thread = h;
   hub->running = 1;
@@ -67,8 +44,6 @@ export fn rz_hub_start(hub: RzHub*) -> int32 {
   return 0;
 }
 
-// Closes every socket (1001), stops the thread and joins it. Call from the
-// thread that started the hub, after the HTTP server has stopped.
 export fn rz_hub_stop(hub: RzHub*) {
   if (hub == 0 || hub->running == 0) { return; }
   var m: RzPollMsg;
@@ -85,7 +60,6 @@ export fn rz_hub_stop(hub: RzHub*) {
 export fn rz_hub_free(hub: RzHub*) {
   if (hub == 0) { return; }
   rz_hub_stop(hub);
-  // Adoptions still in the mailbox own an fd and two allocations.
   var m: RzPollMsg;
   while (rz_poll_take(hub->poll, &m)) {
     if (m.kind == RZ_HUB_MSG_ADOPT) {
@@ -95,7 +69,6 @@ export fn rz_hub_free(hub: RzHub*) {
       if (a->early != 0) { free((rawptr)a->early); }
       free((rawptr)a);
     } else if (m.kind == RZ_HUB_MSG_CALL) {
-      // Run it anyway so its argument is freed by its owner.
       var call: RzHubCall* = (RzHubCall*)m.ptr;
       call->fn_(hub, call->arg);
       free((rawptr)call);
@@ -116,8 +89,6 @@ export fn rz_hub_open_count(hub: RzHub*) -> int32 {
   return hub->open;
 }
 
-// Runs on the HTTP worker after the handler returned (RzUpgrade.adopt):
-// writes the 101, makes the socket nonblocking and posts it to the hub.
 fn rz_hub_adopt_from_worker(up: RzUpgrade*, fd: int64, early: uint8*, early_len: int64) -> int32 {
   var hub: RzHub* = (RzHub*)up->owner;
   var hu: Rz_HubUp* = (Rz_HubUp*)up->arg;
@@ -144,8 +115,6 @@ fn rz_hub_adopt_from_worker(up: RzUpgrade*, fd: int64, early: uint8*, early_len:
     atomic_dec_i32(&hub->reserved);
     return -1;
   }
-  // From the first byte of the 101 on, the socket is ours: failures below
-  // close it here and still report success, so the worker leaves it alone.
   var sent: int64 = 0;
   while (sent < head->len) {
     var n: int64 = rz_sys_send(fd, head->data + sent, head->len - sent);
@@ -174,27 +143,12 @@ fn rz_hub_adopt_from_worker(up: RzUpgrade*, fd: int64, early: uint8*, early_len:
   return 0;
 }
 
-// Accepts the current request as a WebSocket for `handler`, or answers the
-// refusal (400/405/426, or 503 when the hub is full or stopped). Returns the
-// status, as router handlers do: 101 when the upgrade was accepted. on_open
-// receives the handler pointer itself.
 export fn rz_hub_upgrade(ctx: RzContext*, hub: RzHub*, handler: RzHubHandler*) -> int32 {
   return rz_hub_upgrade_with(ctx, hub, handler, (rawptr)handler, 0);
 }
 
-/// rz_hub_upgrade with a per-socket argument: on_open receives `arg` instead of the
-/// handler pointer (channels pass the socket's RzConn this way).
-///
-/// in:      ctx the upgrade request; hub the hub; handler the callbacks
-///          arg   handed to on_open on the hub thread
-///          drop  frees `arg` on every path where on_open never runs (refusal,
-///                full mailbox, hub freed first); 0 when `arg` needs no freeing
+/// arg   handed to on_open on the hub thread
 /// returns: the status: 101 accepted, else the refusal already answered
-/// owns:    takes `arg`: on_open owns it after it ran, `drop` frees it otherwise
-///          (a request the server aborts after the handler returned leaks it)
-/// thread:  the HTTP worker serving the request
-/// example:
-///   return rz_hub_upgrade_with(ctx, hub, &h, (rawptr)st, &st_free);
 export fn rz_hub_upgrade_with(ctx: RzContext*, hub: RzHub*, handler: RzHubHandler*, arg: rawptr, drop: fn(rawptr) -> void) -> int32 {
   if (ctx == 0) { rz__hub_drop(drop, arg); return -1; }
   var status: int32 = rz_ws_check_upgrade(ctx->req);
@@ -236,8 +190,6 @@ export fn rz_hub_upgrade_with(ctx: RzContext*, hub: RzHub*, handler: RzHubHandle
   return 101;
 }
 
-// ---- hub thread ----------------------------------------------------------
-
 export fn rz_hub_send(hub: RzHub*, sock: int64, text: string) -> int32 {
   return rz_hub_send_op(hub, sock, RZ_WS_OP_TEXT, text);
 }
@@ -249,8 +201,6 @@ export fn rz_hub_broadcast(hub: RzHub*, text: string) -> int32 {
 export fn rz_hub_close(hub: RzHub*, sock: int64, code: int32) {
   rz_hub_close_sock(hub, sock, code);
 }
-
-// ---- any thread ----------------------------------------------------------
 
 fn rz_hub_post_bytes(hub: RzHub*, kind: int32, sock: int64, text: string) -> bool {
   if (hub == 0) { return false; }
@@ -293,9 +243,6 @@ export fn rz_hub_post_close(hub: RzHub*, sock: int64, code: int32) -> bool {
   return rz_poll_post(hub->poll, m);
 }
 
-// Runs fn_(hub, arg) on the hub thread. fn_ owns arg (and frees it), also
-// when the hub is being freed before it ran. Returns false when the mailbox
-// is full; arg then still belongs to the caller.
 export fn rz_hub_post_call(hub: RzHub*, fn_: fn(RzHub*, rawptr) -> void, arg: rawptr) -> bool {
   if (hub == 0 || fn_ == 0) { return false; }
   var call: RzHubCall* = (RzHubCall*)calloc(1, sizeof(RzHubCall));

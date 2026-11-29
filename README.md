@@ -1,29 +1,30 @@
 # RaizeRealtime
 
-Real-time layer of the raize web framework: epoll loop, WebSocket protocol, hub thread, Phoenix v2 channels.
+Real-time layer of the raize web framework: epoll loop, WebSocket protocol, hub thread and Phoenix v2 channels.
 
-Package `raize_realtime`, part of [RaizeWeb](https://github.com/Lex-Dellimere/RaizeWeb), the raize
-umbrella. Most apps import the whole framework with `import "raize/raize";`; use this package
-directly when you only need this layer:
+Add it in `mbuild.mettle`:
 
 ```mettle
+fn deps() {
+  mb_dep_path("raize_realtime", "../raize_web/libs/realtime");
+}
+```
+
+```mettle
+import "std/io";
+import "raize_core/core";
 import "raize_realtime/realtime";
+
+fn main() -> int32 {
+  var b: RzBuf* = rz_buf_new();
+  rz_chan_encode(b, "1", "2", "room:lobby", "new_msg", "[\"hi\"]");
+  println(rz_buf_str(b));
+  rz_buf_free(b);
+  return 0;
+}
 ```
 
-Depends on: raize_core .
-
-## Build
-
-This repository is a git submodule of RaizeWeb at `libs/realtime`. Until the Mettle registry carries the raize
-packages, they are path dependencies on each other inside that checkout, so build from there:
-
-```bash
-git clone --recursive https://github.com/Lex-Dellimere/RaizeWeb.git raize_web
-cd raize_web/libs/realtime && mbuild check
-```
-
-The tests for every raize package run from RaizeWeb (`mbuild integration`); see its README for
-the few repositories it expects next to `raize_web`.
+The API reference is [docs/api.md](docs/api.md).
 
 ## License
 

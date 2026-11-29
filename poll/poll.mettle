@@ -1,19 +1,4 @@
-// raize/poll — an epoll event loop core, plus a cross-thread mailbox.
-//
-// RzPoll owns an epoll instance and an eventfd "waker". The loop thread calls
-// rz_poll_wait and walks the returned events; any other thread calls
-// rz_poll_post to hand it a message, which wakes the loop. That is the whole
-// threading contract (docs/design/realtime.md §5): fds and per-connection
-// state belong to the loop thread, everyone else talks through the mailbox.
-//
-// Tags: every registered fd carries a caller-chosen int64 tag, returned with
-// its events. Tag 0 is reserved for the waker; when it fires, rz_poll_wait
-// drains the eventfd and reports one event with tag RZ_POLL_WAKE so the loop
-// knows to call rz_poll_take until it returns false.
-//
-// The mailbox is a bounded ring under a spin lock: posting never allocates,
-// and a full mailbox is reported (false) rather than grown. Messages are
-// plain values (kind, a, b, ptr): ownership of `ptr` passes to the loop.
+// raize/poll: an epoll event loop core, plus a cross-thread mailbox.
 
 import "std/mem";
 import "std/thread";
@@ -37,14 +22,14 @@ export struct RzPollMsg {
 export struct RzPoll {
   ep: int64;
   wake_fd: int64;
-  raw: uint8*;             // RZ_POLL_MAX_EVENTS packed epoll_events
-  count: int32;            // events from the last wait
+  raw: uint8*;
+  count: int32;
   ring: RzPollMsg*;
   ring_cap: int32;
-  head: int32;             // next to take
+  head: int32;
   len: int32;
   lock: int32;
-  dropped: int32;          // posts refused because the ring was full
+  dropped: int32;  // posts refused because the ring was full
 }
 
 export fn rz_poll_free(p: RzPoll*) {
@@ -80,7 +65,7 @@ export fn rz_poll_new(ring_cap: int32) -> RzPoll* {
 
 // Registers fd with an event mask and a tag (> 0). Returns 0 or -errno.
 export fn rz_poll_add(p: RzPoll*, fd: int64, events: int32, tag: int64) -> int64 {
-  if (p == 0 || tag == RZ_POLL_WAKE) { return -22; }   // EINVAL
+  if (p == 0 || tag == RZ_POLL_WAKE) { return -22; }
   return rz_sys_epoll_ctl(p->ep, RZ_EPOLL_CTL_ADD, fd, events, tag);
 }
 
@@ -94,8 +79,6 @@ export fn rz_poll_del(p: RzPoll*, fd: int64) -> int64 {
   return rz_sys_epoll_ctl(p->ep, RZ_EPOLL_CTL_DEL, fd, 0, 0);
 }
 
-// Waits up to timeout_ms (-1 = forever). Returns the number of events (0 on
-// timeout or EINTR) or -errno. Read them with rz_poll_event.
 export fn rz_poll_wait(p: RzPoll*, timeout_ms: int32) -> int32 {
   p->count = 0;
   var n: int64 = rz_sys_epoll_wait(p->ep, p->raw, RZ_POLL_MAX_EVENTS, timeout_ms);
@@ -123,9 +106,6 @@ export fn rz_poll_event(p: RzPoll*, i: int32) -> RzPollEvent {
   return e;
 }
 
-// Posts a message from any thread and wakes the loop. Returns false when the
-// mailbox is full (the message was not taken; `ptr` still belongs to the
-// caller).
 export fn rz_poll_post(p: RzPoll*, msg: RzPollMsg) -> bool {
   if (p == 0) { return false; }
   spin_lock(&p->lock);

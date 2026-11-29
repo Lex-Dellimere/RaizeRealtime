@@ -1,27 +1,4 @@
-// raize/ws/conn — one WebSocket connection as a pure state machine.
-//
-// The socket layer (the hub's event loop) does only two things with it:
-//
-//   rz_ws_conn_feed(c, bytes)   bytes read from the socket go in; complete
-//                               messages come out through the callback,
-//                               replies (pong, close) are queued in c->out
-//   c->out                      bytes the loop must write to the socket
-//
-// and closes the socket once rz_ws_conn_done(c) is true and c->out is
-// flushed. Nothing here touches a file descriptor, so all of the protocol's
-// stateful rules are tested in the interpreter:
-//
-//   * fragmentation: a data frame with FIN=0 opens a message, CONT frames
-//     extend it, a new TEXT/BINARY inside an open message (or a CONT outside
-//     one) is a protocol error (1002). Control frames may arrive between
-//     fragments.
-//   * size: a message larger than max_msg in total is 1009.
-//   * text: validated incrementally as UTF-8; invalid is 1007.
-//   * ping is answered with a pong carrying the same payload.
-//   * close: a valid close is echoed (with its code) and the connection is
-//     done. A server-initiated close (rz_ws_conn_close) waits for the peer's
-//     close, ignoring data meanwhile. A protocol failure sends its close and
-//     is done at once: RFC 6455 §7.1.7 "fail the WebSocket connection".
+// raize/ws/conn: one WebSocket connection as a pure state machine.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -30,18 +7,16 @@ import "utf8";
 
 export const RZ_WS_DEFAULT_MAX_MSG: int64 = 1048576;
 
-// on_message(ctx, opcode, payload). The payload view is valid only for the
-// duration of the call.
 export struct RzWsConn {
-  inbuf: RzBuf*;         // received, not yet consumed
-  msg: RzBuf*;           // reassembly of a fragmented message
-  msg_op: int32;            // 0 = no message open, else TEXT or BINARY
+  inbuf: RzBuf*;
+  msg: RzBuf*;
+  msg_op: int32;
   utf8: RzUtf8;
-  out: RzBuf*;           // to be written to the socket
+  out: RzBuf*;
   max_msg: int64;
   close_sent: bool;
-  done: bool;               // no more input will be processed
-  close_code: int32;        // the code we sent or echoed (0 until then)
+  done: bool;
+  close_code: int32;
   on_message: fn(rawptr, int32, string) -> int32;
   ctx: rawptr;
 }
@@ -72,7 +47,6 @@ export fn rz_ws_conn_done(c: RzWsConn*) -> bool {
   return c == 0 || c->done;
 }
 
-// Queues a close with `code` and stops processing input. Used for failures.
 fn rz_ws_conn_fail(c: RzWsConn*, code: int32) {
   if (!c->close_sent) {
     rz_ws_close_append(c->out, code, "");
@@ -82,7 +56,6 @@ fn rz_ws_conn_fail(c: RzWsConn*, code: int32) {
   c->done = true;
 }
 
-// Server-initiated close: queue the close frame, then wait for the peer's.
 export fn rz_ws_conn_close(c: RzWsConn*, code: int32, reason: string) {
   if (c == 0 || c->close_sent) { return; }
   rz_ws_close_append(c->out, code, reason);
@@ -106,7 +79,6 @@ fn rz_ws_conn_control(c: RzWsConn*, op: int32, p: uint8*, n: int64) {
     return;
   }
   if (op == RZ_WS_OP_PONG) { return; }
-  // CLOSE
   var code: int32 = rz_ws_close_code(p, n);
   if (code < 0) { rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL); return; }
   if (n > 2 && !rz_utf8_valid(p + 2, n - 2)) { rz_ws_conn_fail(c, RZ_WS_CLOSE_BAD_DATA); return; }
@@ -164,8 +136,6 @@ fn rz_ws_conn_data(c: RzWsConn*, f: RzWsFrame*, p: uint8*) -> bool {
   return true;
 }
 
-// Feeds bytes read from the socket. Returns 0 while the connection is open,
-// 1 once it is done (flush c->out, then close the socket).
 export fn rz_ws_conn_feed(c: RzWsConn*, p: uint8*, n: int64) -> int32 {
   if (c == 0) { return 1; }
   if (c->done) { return 1; }
@@ -186,7 +156,6 @@ export fn rz_ws_conn_feed(c: RzWsConn*, p: uint8*, n: int64) -> int32 {
     }
     off = off + f.frame_len;
   }
-  // Keep only the unconsumed tail.
   var rest: int64 = c->inbuf->len - off;
   if (off > 0 && rest > 0) { memmove((rawptr)c->inbuf->data, (rawptr)(c->inbuf->data + off), rest); }
   c->inbuf->len = rest;
