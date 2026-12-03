@@ -1,4 +1,4 @@
-// Tests for raize/ws/frame. Vectors from RFC 6455 §5.7 where one exists.
+// tests for raize/ws/frame. vectors from RFC 6455 §5.7 where one exists.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -129,7 +129,10 @@ fn rz_wst_set(p: uint8*, hex: string) -> int64 {
   if (fail == 0 && rz_ws_close_code(b->data + 2, 3) != 1000) { fail = 3; }
   if (fail == 0 && rz_ws_close_code(b->data + 2, 0) != RZ_WS_CLOSE_NONE) { fail = 4; }
   if (fail == 0 && rz_ws_close_code(b->data + 2, 1) != -1) { fail = 5; }
-  if (fail == 0 && (rz_ws_close_code_ok(1005) || rz_ws_close_code_ok(1015) || rz_ws_close_code_ok(999))) { fail = 6; }
+  if (fail == 0 &&
+      (rz_ws_close_code_ok(1005) || rz_ws_close_code_ok(1015) || rz_ws_close_code_ok(999))) {
+    fail = 6;
+  }
   if (fail == 0 && (!rz_ws_close_code_ok(4000) || rz_ws_close_code_ok(5000))) { fail = 7; }
   rz_buf_free(b);
   return fail;

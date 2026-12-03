@@ -46,7 +46,13 @@ fn rz_ws_opcode_known(op: int32) -> bool {
   return op == RZ_WS_OP_CLOSE || op == RZ_WS_OP_PING || op == RZ_WS_OP_PONG;
 }
 
-export fn rz_ws_frame_parse(p: uint8*, n: int64, max_payload: int64, from_client: bool, out: RzWsFrame*) -> int32 {
+export fn rz_ws_frame_parse(
+  p: uint8*,
+  n: int64,
+  max_payload: int64,
+  from_client: bool,
+  out: RzWsFrame*
+) -> int32 {
   if (out == 0 || n < 2 || p == 0) { return RZ_WS_NEED_MORE; }
   memset((rawptr)out, 0, sizeof(RzWsFrame));
   var b0: int32 = (int32)p[0];
@@ -165,7 +171,7 @@ export fn rz_ws_close_code(p: uint8*, n: int64) -> int32 {
   return code;
 }
 
-// Appends a close frame carrying `code` and a reason (truncated so the
+// appends a close frame carrying `code` and a reason (truncated so the
 // payload stays within 125 bytes).
 export fn rz_ws_close_append(b: RzBuf*, code: int32, reason: string) -> int64 {
   var payload: uint8[125];

@@ -59,7 +59,14 @@ fn rz_chan_raw_or_null(b: RzBuf*, raw: string) {
   }
 }
 
-export fn rz_chan_encode(b: RzBuf*, join_ref: string, ref: string, topic: string, event: string, payload: string) {
+export fn rz_chan_encode(
+  b: RzBuf*,
+  join_ref: string,
+  ref: string,
+  topic: string,
+  event: string,
+  payload: string
+) {
   rz_buf_add_byte(b, 91);
   rz_chan_raw_or_null(b, join_ref);
   rz_buf_add_byte(b, 44);
@@ -77,7 +84,7 @@ export fn rz_chan_encode(b: RzBuf*, join_ref: string, ref: string, topic: string
   rz_buf_add_byte(b, 93);
 }
 
-// Appends the reply to `m`: status "ok" or "error", response a raw JSON value
+// appends the reply to `m`: status "ok" or "error", response a raw JSON value
 // (empty means {}).
 export fn rz_chan_reply(b: RzBuf*, m: RzChanMsg*, status: string, response: string) {
   var p: RzBuf* = rz_buf_new();
@@ -126,7 +133,15 @@ export fn rz_chan_reply(b: RzBuf*, m: RzChanMsg*, status: string, response: stri
   var m: RzChanMsg;
   rz_chan_decode("[\"3\",\"4\",\"room:x\",\"phx_join\",{{}]", a, &m);
   rz_chan_reply(b, &m, "ok", "");
-  if (fail == 0 && !rz_str_eq(rz_buf_str(b), "[\"3\",\"4\",\"room:x\",\"phx_reply\",{{\"status\":\"ok\",\"response\":{{}}]")) { fail = 2; }
+  if (
+    fail == 0 &&
+    !rz_str_eq(
+      rz_buf_str(b),
+      "[\"3\",\"4\",\"room:x\",\"phx_reply\",{{\"status\":\"ok\",\"response\":{{}}]"
+    )
+  ) {
+    fail = 2;
+  }
   rz_arena_free(a);
   rz_buf_free(b);
   return fail;

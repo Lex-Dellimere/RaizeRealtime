@@ -12,7 +12,7 @@ export fn rz_utf8_reset(v: RzUtf8*) {
   v->hi = 0xBF;
 }
 
-// Feeds n bytes. Returns false at the first invalid byte; the state is then
+// feeds n bytes. returns false at the first invalid byte, the state is then
 // meaningless until reset.
 export fn rz_utf8_feed(v: RzUtf8*, p: uint8*, n: int64) -> bool {
   var i: int64 = 0;

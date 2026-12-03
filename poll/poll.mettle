@@ -41,7 +41,7 @@ export fn rz_poll_free(p: RzPoll*) {
   free(p);
 }
 
-// Creates the poller with a mailbox of `ring_cap` messages. Returns 0 when
+// creates the poller with a mailbox of `ring_cap` messages. returns 0 when
 // the kernel refuses an fd or memory runs out.
 export fn rz_poll_new(ring_cap: int32) -> RzPoll* {
   var p: RzPoll* = (RzPoll*)calloc(1, sizeof(RzPoll));
@@ -63,7 +63,7 @@ export fn rz_poll_new(ring_cap: int32) -> RzPoll* {
   return p;
 }
 
-// Registers fd with an event mask and a tag (> 0). Returns 0 or -errno.
+// registers fd with an event mask and a tag (> 0). returns 0 or -errno.
 export fn rz_poll_add(p: RzPoll*, fd: int64, events: int32, tag: int64) -> int64 {
   if (p == 0 || tag == RZ_POLL_WAKE) { return -22; }
   return rz_sys_epoll_ctl(p->ep, RZ_EPOLL_CTL_ADD, fd, events, tag);
@@ -122,7 +122,7 @@ export fn rz_poll_post(p: RzPoll*, msg: RzPollMsg) -> bool {
   return true;
 }
 
-// Takes the oldest message (loop thread). Returns false when empty.
+// takes the oldest message (loop thread). returns false when empty.
 export fn rz_poll_take(p: RzPoll*, out: RzPollMsg*) -> bool {
   if (p == 0 || out == 0) { return false; }
   spin_lock(&p->lock);

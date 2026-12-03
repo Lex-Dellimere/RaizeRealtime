@@ -60,7 +60,7 @@ export struct RzHubCall {
   arg: rawptr;
 }
 
-// An owned byte copy that crosses threads.
+// an owned byte copy that crosses threads.
 export struct RzHubBytes {
   len: int64;
   data: uint8*;

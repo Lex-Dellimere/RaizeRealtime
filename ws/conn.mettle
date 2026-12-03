@@ -21,7 +21,11 @@ export struct RzWsConn {
   ctx: rawptr;
 }
 
-export fn rz_ws_conn_new(max_msg: int64, on_message: fn(rawptr, int32, string) -> int32, ctx: rawptr) -> RzWsConn* {
+export fn rz_ws_conn_new(
+  max_msg: int64,
+  on_message: fn(rawptr, int32, string) -> int32,
+  ctx: rawptr
+) -> RzWsConn* {
   var c: RzWsConn* = (RzWsConn*)calloc(1, sizeof(RzWsConn));
   if (c == 0) { return 0; }
   c->inbuf = rz_buf_new_cap(4096);
@@ -80,8 +84,14 @@ fn rz_ws_conn_control(c: RzWsConn*, op: int32, p: uint8*, n: int64) {
   }
   if (op == RZ_WS_OP_PONG) { return; }
   var code: int32 = rz_ws_close_code(p, n);
-  if (code < 0) { rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL); return; }
-  if (n > 2 && !rz_utf8_valid(p + 2, n - 2)) { rz_ws_conn_fail(c, RZ_WS_CLOSE_BAD_DATA); return; }
+  if (code < 0) {
+    rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL);
+    return;
+  }
+  if (n > 2 && !rz_utf8_valid(p + 2, n - 2)) {
+    rz_ws_conn_fail(c, RZ_WS_CLOSE_BAD_DATA);
+    return;
+  }
   if (!c->close_sent) {
     var echo: int32 = code;
     if (echo == RZ_WS_CLOSE_NONE) { echo = RZ_WS_CLOSE_NORMAL; }
@@ -92,26 +102,35 @@ fn rz_ws_conn_control(c: RzWsConn*, op: int32, p: uint8*, n: int64) {
   c->done = true;
 }
 
-// Handles one data frame's (unmasked) payload. Returns false when the
+// handles one data frame's (unmasked) payload. returns false when the
 // connection failed.
 fn rz_ws_conn_data(c: RzWsConn*, f: RzWsFrame*, p: uint8*) -> bool {
   var op: int32 = f->opcode;
   var n: int64 = f->payload_len;
   if (op == RZ_WS_OP_CONT) {
-    if (c->msg_op == 0) { rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL); return false; }
+    if (c->msg_op == 0) {
+      rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL);
+      return false;
+    }
   } else {
-    if (c->msg_op != 0) { rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL); return false; }
+    if (c->msg_op != 0) {
+      rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL);
+      return false;
+    }
     c->msg_op = op;
     c->msg->len = 0;
     rz_utf8_reset(&c->utf8);
   }
-  if (c->msg->len + n > c->max_msg) { rz_ws_conn_fail(c, RZ_WS_CLOSE_TOO_BIG); return false; }
+  if (c->msg->len + n > c->max_msg) {
+    rz_ws_conn_fail(c, RZ_WS_CLOSE_TOO_BIG);
+    return false;
+  }
   if (c->msg_op == RZ_WS_OP_TEXT && !rz_utf8_feed(&c->utf8, p, n)) {
     rz_ws_conn_fail(c, RZ_WS_CLOSE_BAD_DATA);
     return false;
   }
   if (c->close_sent) {
-    // Closing: the message is read for framing only and never delivered.
+    // closing: the message is read for framing only and never delivered.
     if (f->fin) { c->msg_op = 0; }
     return true;
   }
@@ -143,10 +162,17 @@ export fn rz_ws_conn_feed(c: RzWsConn*, p: uint8*, n: int64) -> int32 {
   var off: int64 = 0;
   while (!c->done) {
     var f: RzWsFrame;
-    var rc: int32 = rz_ws_frame_parse(c->inbuf->data + off, c->inbuf->len - off, c->max_msg, true, &f);
+    var rc: int32 =
+        rz_ws_frame_parse(c->inbuf->data + off, c->inbuf->len - off, c->max_msg, true, &f);
     if (rc == RZ_WS_NEED_MORE) { break; }
-    if (rc == RZ_WS_E_PROTOCOL) { rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL); break; }
-    if (rc == RZ_WS_E_TOO_BIG) { rz_ws_conn_fail(c, RZ_WS_CLOSE_TOO_BIG); break; }
+    if (rc == RZ_WS_E_PROTOCOL) {
+      rz_ws_conn_fail(c, RZ_WS_CLOSE_PROTOCOL);
+      break;
+    }
+    if (rc == RZ_WS_E_TOO_BIG) {
+      rz_ws_conn_fail(c, RZ_WS_CLOSE_TOO_BIG);
+      break;
+    }
     var payload: uint8* = c->inbuf->data + off + f.head_len;
     rz_ws_unmask(payload, f.payload_len, &f.mask[0], 0);
     if (rz_ws_opcode_is_control(f.opcode)) {
@@ -157,16 +183,21 @@ export fn rz_ws_conn_feed(c: RzWsConn*, p: uint8*, n: int64) -> int32 {
     off = off + f.frame_len;
   }
   var rest: int64 = c->inbuf->len - off;
-  if (off > 0 && rest > 0) { memmove((rawptr)c->inbuf->data, (rawptr)(c->inbuf->data + off), rest); }
+  if (off > 0 && rest > 0) {
+    memmove((rawptr)c->inbuf->data, (rawptr)(c->inbuf->data + off), rest);
+  }
   c->inbuf->len = rest;
   if (c->done) { return 1; }
   return 0;
 }
 
-// Marks `n` bytes of c->out as written to the socket.
+// marks `n` bytes of c->out as written to the socket.
 export fn rz_ws_conn_wrote(c: RzWsConn*, n: int64) {
   if (c == 0 || n <= 0) { return; }
-  if (n >= c->out->len) { c->out->len = 0; return; }
+  if (n >= c->out->len) {
+    c->out->len = 0;
+    return;
+  }
   memmove((rawptr)c->out->data, (rawptr)(c->out->data + n), c->out->len - n);
   c->out->len = c->out->len - n;
 }

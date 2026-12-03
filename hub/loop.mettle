@@ -12,7 +12,7 @@ import "types";
 
 fn rz_hub_tag(i: int32) -> int64 { return (int64)i + 1; }
 
-// Monotonic milliseconds, for idle timeouts only.
+// monotonic milliseconds, for idle timeouts only.
 export fn rz_hub_now_ms() -> int64 {
   return bench_time_us() / 1000;
 }
@@ -54,7 +54,10 @@ fn rz_hub_flush(hub: RzHub*, s: RzHubSlot*) {
     var n: int64 = rz_sys_send(s->fd, out->data, out->len);
     if (n == RZ_EINTR) { continue; }
     if (n == RZ_EAGAIN) { break; }
-    if (n <= 0) { rz_hub_slot_close(hub, s); return; }
+    if (n <= 0) {
+      rz_hub_slot_close(hub, s);
+      return;
+    }
     rz_ws_conn_wrote(s->ws, n);
   }
   var pending: bool = out->len > 0;
@@ -77,7 +80,10 @@ fn rz_hub_read(hub: RzHub*, s: RzHubSlot*, now_ms: int64) {
     var n: int64 = rz_sys_recv(s->fd, &buf[0], 16384);
     if (n == RZ_EINTR) { continue; }
     if (n == RZ_EAGAIN) { break; }
-    if (n <= 0) { rz_hub_slot_close(hub, s); return; }
+    if (n <= 0) {
+      rz_hub_slot_close(hub, s);
+      return;
+    }
     s->last_ms = now_ms;
     rz_ws_conn_feed(s->ws, &buf[0], n);
   }
@@ -126,14 +132,14 @@ fn rz_hub_bytes_free(b: RzHubBytes*) {
   free((rawptr)b);
 }
 
-// Hub-thread send. Returns 0, or -1 when the socket is gone or closing.
+// hub-thread send. returns 0, or -1 when the socket is gone or closing.
 export fn rz_hub_send_op(hub: RzHub*, sock: int64, opcode: int32, payload: string) -> int32 {
   var s: RzHubSlot* = rz_hub_slot_of(hub, sock);
   if (s == 0) { return -1; }
   return rz_ws_conn_send(s->ws, opcode, payload);
 }
 
-// Hub-thread broadcast to every open socket. Returns the number reached.
+// hub-thread broadcast to every open socket. returns the number reached.
 export fn rz_hub_broadcast_op(hub: RzHub*, opcode: int32, payload: string) -> int32 {
   var reached: int32 = 0;
   var i: int32 = 0;
@@ -146,14 +152,14 @@ export fn rz_hub_broadcast_op(hub: RzHub*, opcode: int32, payload: string) -> in
   return reached;
 }
 
-// Hub-thread close: queue a close frame, wait for the peer's reply.
+// hub-thread close: queue a close frame, wait for the peer's reply.
 export fn rz_hub_close_sock(hub: RzHub*, sock: int64, code: int32) {
   var s: RzHubSlot* = rz_hub_slot_of(hub, sock);
   if (s == 0) { return; }
   rz_ws_conn_close(s->ws, code, "");
 }
 
-// Drains the mailbox. Returns false when a STOP message arrived.
+// drains the mailbox. returns false when a STOP message arrived.
 fn rz_hub_mailbox(hub: RzHub*, now_ms: int64) -> bool {
   var m: RzPollMsg;
   var keep: bool = true;

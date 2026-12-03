@@ -28,14 +28,14 @@ export fn rz_hub_new(opts: RzHubOpts) -> RzHub* {
   return hub;
 }
 
-// Records the started thread. Behind a call for the same reason as rz_server_mark_stopped: M0122 is intra-procedural,
-// and the hub is shared with its thread by design (the thread never reads these two fields).
+// records the started thread, behind a call as for rz_server_mark_stopped (M0122 checks one fn)
+// the hub is shared with its thread by design, the thread never reads these two fields.
 fn rz_hub_mark_started(hub: RzHub*, h: int64) {
   hub->thread = h;
   hub->running = 1;
 }
 
-// Starts the hub thread. Returns 0, or -1 if the thread could not be made.
+// starts the hub thread. returns 0, or -1 if the thread could not be made.
 export fn rz_hub_start(hub: RzHub*) -> int32 {
   if (hub == 0 || hub->running != 0) { return -1; }
   var h: int64 = CreateThread(0, 0, &rz_hub_thread_main, (cstring)hub, 0, 0);
@@ -83,7 +83,7 @@ export fn rz_hub_free(hub: RzHub*) {
   free((rawptr)hub);
 }
 
-// Number of open sockets (approximate from other threads).
+// number of open sockets (approximate from other threads).
 export fn rz_hub_open_count(hub: RzHub*) -> int32 {
   if (hub == 0) { return 0; }
   return hub->open;
@@ -149,8 +149,17 @@ export fn rz_hub_upgrade(ctx: RzContext*, hub: RzHub*, handler: RzHubHandler*) -
 
 /// arg   handed to on_open on the hub thread
 /// returns: the status: 101 accepted, else the refusal already answered
-export fn rz_hub_upgrade_with(ctx: RzContext*, hub: RzHub*, handler: RzHubHandler*, arg: rawptr, drop: fn(rawptr) -> void) -> int32 {
-  if (ctx == 0) { rz__hub_drop(drop, arg); return -1; }
+export fn rz_hub_upgrade_with(
+  ctx: RzContext*,
+  hub: RzHub*,
+  handler: RzHubHandler*,
+  arg: rawptr,
+  drop: fn(rawptr) -> void
+) -> int32 {
+  if (ctx == 0) {
+    rz__hub_drop(drop, arg);
+    return -1;
+  }
   var status: int32 = rz_ws_check_upgrade(ctx->req);
   if (status != RZ_WS_UPGRADE_OK) {
     rz__hub_drop(drop, arg);
@@ -209,7 +218,10 @@ fn rz_hub_post_bytes(hub: RzHub*, kind: int32, sock: int64, text: string) -> boo
   b->len = (int64)text.length;
   if (b->len > 0) {
     b->data = (uint8*)malloc(b->len);
-    if (b->data == 0) { free((rawptr)b); return false; }
+    if (b->data == 0) {
+      free((rawptr)b);
+      return false;
+    }
     memcpy((rawptr)b->data, (rawptr)text.chars, b->len);
   }
   var m: RzPollMsg;

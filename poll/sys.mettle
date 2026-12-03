@@ -80,7 +80,7 @@ export fn rz_sys_epoll_ctl(ep: int64, op: int64, fd: int64, events: int32, tag: 
   return syscall(RZ_SYS_EPOLL_CTL, ep, op, fd, (int64)&ev[0]);
 }
 
-// Waits into `raw` (max * 12 bytes). Returns the event count or -errno.
+// waits into `raw` (max * 12 bytes). returns the event count or -errno.
 export fn rz_sys_epoll_wait(ep: int64, raw: uint8*, max: int32, timeout_ms: int32) -> int64 {
   return syscall(RZ_SYS_EPOLL_WAIT, ep, (int64)raw, (int64)max, (int64)timeout_ms);
 }
@@ -89,7 +89,7 @@ export fn rz_sys_eventfd() -> int64 {
   return syscall(RZ_SYS_EVENTFD2, 0, RZ_O_NONBLOCK | RZ_O_CLOEXEC);
 }
 
-// Adds 1 to the eventfd counter. Safe from any thread.
+// adds 1 to the eventfd counter. safe from any thread.
 export fn rz_sys_eventfd_signal(fd: int64) -> int64 {
   var one: int64 = 1;
   return syscall(RZ_SYS_WRITE, fd, (int64)&one, 8);

@@ -12,7 +12,7 @@ fn rz_sha1_be32(p: uint8*) -> uint32 {
   return ((uint32)p[0] << 24) | ((uint32)p[1] << 16) | ((uint32)p[2] << 8) | (uint32)p[3];
 }
 
-// Processes one 64-byte block into h[0..5].
+// processes one 64-byte block into h[0..5].
 fn rz_sha1_block(h: uint32*, block: uint8*) {
   var w: uint32[80];
   var t: int32 = 0;
@@ -61,7 +61,7 @@ fn rz_sha1_block(h: uint32*, block: uint8*) {
   h[4] = h[4] + e;
 }
 
-// Hashes n bytes at p into out[0..20]. Returns 0, or -1 on a bad argument.
+// hashes n bytes at p into out[0..20]. returns 0, or -1 on a bad argument.
 export fn rz_sha1(p: uint8*, n: int64, out: uint8*) -> int32 {
   if (out == 0 || n < 0 || (p == 0 && n > 0)) { return -1; }
   var h: uint32[5];
@@ -105,7 +105,7 @@ export fn rz_sha1(p: uint8*, n: int64, out: uint8*) -> int32 {
   return 0;
 }
 
-// Tests: RFC 3174 §7.3 vectors, plus the one- and two-block padding edges.
+// tests: RFC 3174 §7.3 vectors, plus the one- and two-block padding edges.
 
 fn rz_sha1_hex_eq(d: uint8*, want: string) -> bool {
   var digits: string = "0123456789abcdef";

@@ -1,4 +1,4 @@
-// Tests for raize/ws/conn: the connection state machine, fed client frames.
+// tests for raize/ws/conn: the connection state machine, fed client frames.
 
 import "std/mem";
 import "raize_core/str/str";
@@ -33,7 +33,10 @@ fn rz_wst_client(b: RzBuf*, fin: bool, op: int32, payload: string) {
     rz_buf_add_byte(b, (int32)(n & 255));
   }
   var key: uint8[4];
-  key[0] = (uint8)1; key[1] = (uint8)2; key[2] = (uint8)3; key[3] = (uint8)4;
+  key[0] = (uint8)1;
+  key[1] = (uint8)2;
+  key[2] = (uint8)3;
+  key[3] = (uint8)4;
   rz_buf_add_bytes(b, &key[0], 4);
   var start: int64 = b->len;
   rz_buf_add(b, payload);
@@ -45,7 +48,10 @@ fn rz_wst_out_frame(c: RzWsConn*, skip: int32, out_code: int32*) -> int32 {
   var i: int32 = 0;
   var f: RzWsFrame;
   while (true) {
-    if (rz_ws_frame_parse(c->out->data + off, c->out->len - off, 1 << 20, false, &f) != RZ_WS_FRAME_OK) { return -1; }
+    if (rz_ws_frame_parse(c->out->data + off, c->out->len - off, 1 << 20, false, &f) !=
+        RZ_WS_FRAME_OK) {
+      return -1;
+    }
     if (i == skip) { break; }
     off = off + f.frame_len;
     i = i + 1;
@@ -83,7 +89,9 @@ fn rz_wst_end(c: RzWsConn*, log: RzWstLog*, b: RzBuf*) {
     i = i + 1;
   }
   if (fail == 0 && log.count != 2) { fail = 3; }
-  if (fail == 0 && (log.last_op != RZ_WS_OP_BINARY || !rz_str_eq(rz_buf_str(log.last), "World!"))) { fail = 4; }
+  if (fail == 0 && (log.last_op != RZ_WS_OP_BINARY || !rz_str_eq(rz_buf_str(log.last), "World!"))) {
+    fail = 4;
+  }
   if (fail == 0 && (c->inbuf->len != 0 || c->out->len != 0)) { fail = 5; }
   rz_wst_end(c, &log, b);
   return fail;

@@ -26,7 +26,13 @@ fn rz_chan_def_for(r: RzChanRouter*, topic: string) -> int32 {
   return -1;
 }
 
-fn rz_chan_send_reply(r: RzChanRouter*, sock: int64, m: RzChanMsg*, status: string, response: string) {
+fn rz_chan_send_reply(
+  r: RzChanRouter*,
+  sock: int64,
+  m: RzChanMsg*,
+  status: string,
+  response: string
+) {
   r->out->len = 0;
   rz_chan_reply(r->out, m, status, response);
   rz_hub_send(r->hub, sock, rz_buf_str(r->out));
@@ -100,7 +106,7 @@ fn rz_chan_on_open(hub: RzHub*, sock: int64, arg: rawptr) -> rawptr {
   return arg;
 }
 
-// Frees a socket's state (on_close, or the hub's drop when it never opened).
+// frees a socket's state (on_close, or the hub's drop when it never opened).
 fn rz__chan_sock_free(arg: rawptr) {
   var cs: Rz_ChanSock* = (Rz_ChanSock*)arg;
   if (cs == 0) { return; }
@@ -108,7 +114,13 @@ fn rz__chan_sock_free(arg: rawptr) {
   free(arg);
 }
 
-fn rz_chan_on_message(hub: RzHub*, sock: int64, state: rawptr, op: int32, payload: string) -> int32 {
+fn rz_chan_on_message(
+  hub: RzHub*,
+  sock: int64,
+  state: rawptr,
+  op: int32,
+  payload: string
+) -> int32 {
   var cs: Rz_ChanSock* = (Rz_ChanSock*)state;
   var r: RzChanRouter* = cs->router;
   rz_arena_reset(r->scratch);
@@ -141,7 +153,7 @@ fn rz_chan_on_close(hub: RzHub*, sock: int64, state: rawptr) {
   rz__chan_sock_free(state);
 }
 
-// Creates a channel router on `hub`. max_members 0 means the default.
+// creates a channel router on `hub`. max_members 0 means the default.
 export fn rz_chan_router_new(hub: RzHub*, max_members: int32) -> RzChanRouter* {
   if (hub == 0) { return 0; }
   if (max_members <= 0) { max_members = RZ_CHAN_DEFAULT_MEMBERS; }
@@ -162,7 +174,7 @@ export fn rz_chan_router_new(hub: RzHub*, max_members: int32) -> RzChanRouter* {
   return r;
 }
 
-// Frees the router. Stop the hub first: members are dropped without leave.
+// frees the router. stop the hub first: members are dropped without leave.
 export fn rz_chan_router_free(r: RzChanRouter*) {
   if (r == 0) { return; }
   if (r->members != 0) {
@@ -181,7 +193,13 @@ export fn rz_chan_router_free(r: RzChanRouter*) {
   free((rawptr)r);
 }
 
-export fn rz_chan_define(r: RzChanRouter*, pattern: string, join: fn(RzChanCtx*, string) -> int32, handle_in: fn(RzChanCtx*, string, string) -> int32, leave: fn(RzChanCtx*) -> void) -> int32 {
+export fn rz_chan_define(
+  r: RzChanRouter*,
+  pattern: string,
+  join: fn(RzChanCtx*, string) -> int32,
+  handle_in: fn(RzChanCtx*, string, string) -> int32,
+  leave: fn(RzChanCtx*) -> void
+) -> int32 {
   if (r == 0 || r->ndefs >= RZ_CHAN_MAX_DEFS || pattern.length == 0) { return -1; }
   var d: RzChannelDef* = &r->defs[r->ndefs];
   d->pattern = pattern;

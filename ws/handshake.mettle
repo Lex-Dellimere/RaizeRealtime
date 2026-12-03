@@ -24,7 +24,7 @@ fn rz_ws_b64_valid(c: int32) -> bool {
   return c == 43 || c == 47;
 }
 
-// Encodes n bytes as padded base64 into out. Returns the view, or empty when
+// encodes n bytes as padded base64 into out. returns the view, or empty when
 // cap is too small.
 fn rz_ws_b64(p: uint8*, n: int64, out: uint8*, cap: int64) -> string {
   var need: int64 = ((n + 2) / 3) * 4;
@@ -61,7 +61,7 @@ export fn rz_ws_key_ok(key: string) -> bool {
   return key.chars[22] == (uint8)61 && key.chars[23] == (uint8)61;
 }
 
-// RZ_WS_ACCEPT_LEN bytes. Returns a view into `out`, or empty on bad input.
+// RZ_WS_ACCEPT_LEN bytes. returns a view into `out`, or empty on bad input.
 export fn rz_ws_accept_key(key: string, out: uint8*, cap: int64) -> string {
   if (!rz_ws_key_ok(key)) { return rz_str_empty(); }
   var joined: uint8[64];
@@ -77,7 +77,9 @@ export fn rz_ws_check_headers(verb: string, items: RzHeader*, count: int32) -> i
   if (!rz_header_has_token(rz_header_get(items, count, "upgrade"), "websocket")) { return 400; }
   if (!rz_header_has_token(rz_header_get(items, count, "connection"), "upgrade")) { return 400; }
   if (rz_header_count_named(items, count, "sec-websocket-key") != 1) { return 400; }
-  if (!rz_ws_key_ok(rz_header_trim(rz_header_get(items, count, "sec-websocket-key")))) { return 400; }
+  if (!rz_ws_key_ok(rz_header_trim(rz_header_get(items, count, "sec-websocket-key")))) {
+    return 400;
+  }
   var version: string = rz_header_trim(rz_header_get(items, count, "sec-websocket-version"));
   if (!rz_str_eq(version, RZ_WS_VERSION)) { return 426; }
   return RZ_WS_UPGRADE_OK;
@@ -131,10 +133,14 @@ export fn rz_ws_write_101(key: string, protocol: string, out: RzBuf*) -> int64 {
 
 @test fn t_rz_ws_check_headers() -> int32 {
   var h: RzHeader[4];
-  h[0].name = "Upgrade";               h[0].value = "websocket";
-  h[1].name = "Connection";            h[1].value = "keep-alive, Upgrade";
-  h[2].name = "Sec-WebSocket-Key";     h[2].value = "dGhlIHNhbXBsZSBub25jZQ==";
-  h[3].name = "Sec-WebSocket-Version"; h[3].value = "13";
+  h[0].name = "Upgrade";
+  h[0].value = "websocket";
+  h[1].name = "Connection";
+  h[1].value = "keep-alive, Upgrade";
+  h[2].name = "Sec-WebSocket-Key";
+  h[2].value = "dGhlIHNhbXBsZSBub25jZQ==";
+  h[3].name = "Sec-WebSocket-Version";
+  h[3].value = "13";
   if (rz_ws_check_headers("GET", &h[0], 4) != RZ_WS_UPGRADE_OK) { return 1; }
   if (rz_ws_check_headers("POST", &h[0], 4) != 405) { return 2; }
   h[3].value = "8";

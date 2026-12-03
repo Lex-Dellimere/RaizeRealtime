@@ -25,7 +25,13 @@ export fn rz_chan_free_slot(r: RzChanRouter*) -> int32 {
   return -1;
 }
 
-export fn rz_chan_ctx(r: RzChanRouter*, sock: int64, topic: string, join_ref: string, state: rawptr) -> RzChanCtx {
+export fn rz_chan_ctx(
+  r: RzChanRouter*,
+  sock: int64,
+  topic: string,
+  join_ref: string,
+  state: rawptr
+) -> RzChanCtx {
   var c: RzChanCtx;
   c.router = r;
   c.hub = r->hub;
@@ -38,7 +44,7 @@ export fn rz_chan_ctx(r: RzChanRouter*, sock: int64, topic: string, join_ref: st
   return c;
 }
 
-// Calls leave and frees the member's strings.
+// calls leave and frees the member's strings.
 export fn rz_chan_remove(r: RzChanRouter*, i: int32) {
   var m: RzChanMember* = &r->members[i];
   if (!m->used) { return; }
@@ -58,8 +64,8 @@ export fn rz_chan_conn(ctx: RzChanCtx*) -> RzConn* {
   return ctx->conn;
 }
 
-// Sets the JSON body of the reply to the event being handled (join or
-// handle_in). Must be a complete JSON value.
+// sets the JSON body of the reply to the event being handled (join or
+// handle_in). must be a complete JSON value.
 export fn rz_chan_reply_json(ctx: RzChanCtx*, json: string) {
   if (ctx == 0 || ctx->reply == 0) { return; }
   ctx->reply->len = 0;
@@ -75,7 +81,13 @@ export fn rz_chan_push(ctx: RzChanCtx*, event: string, payload: string) -> int32
   return rc;
 }
 
-fn rz_chan_fanout(r: RzChanRouter*, topic: string, event: string, payload: string, skip: int64) -> int32 {
+fn rz_chan_fanout(
+  r: RzChanRouter*,
+  topic: string,
+  event: string,
+  payload: string,
+  skip: int64
+) -> int32 {
   var b: RzBuf* = rz_buf_new();
   rz_chan_encode(b, "", "", topic, event, payload);
   var text: string = rz_buf_str(b);
@@ -92,8 +104,13 @@ fn rz_chan_fanout(r: RzChanRouter*, topic: string, event: string, payload: strin
   return reached;
 }
 
-// Broadcasts to every member of `topic` (hub thread). Returns members reached.
-export fn rz_chan_broadcast(r: RzChanRouter*, topic: string, event: string, payload: string) -> int32 {
+// broadcasts to every member of `topic` (hub thread). returns members reached.
+export fn rz_chan_broadcast(
+  r: RzChanRouter*,
+  topic: string,
+  event: string,
+  payload: string
+) -> int32 {
   if (r == 0) { return 0; }
   return rz_chan_fanout(r, topic, event, payload, -1);
 }
@@ -119,9 +136,14 @@ fn rz_chan_bcast_run(hub: RzHub*, arg: rawptr) {
   free((rawptr)b);
 }
 
-// Broadcast from any thread: copies the strings and runs on the hub thread.
-// Returns false when the hub's mailbox is full (nothing was queued).
-export fn rz_chan_post_broadcast(r: RzChanRouter*, topic: string, event: string, payload: string) -> bool {
+// broadcast from any thread: copies the strings and runs on the hub thread.
+// returns false when the hub's mailbox is full (nothing was queued).
+export fn rz_chan_post_broadcast(
+  r: RzChanRouter*,
+  topic: string,
+  event: string,
+  payload: string
+) -> bool {
   if (r == 0) { return false; }
   var b: RzChanBcast* = (RzChanBcast*)calloc(1, sizeof(RzChanBcast));
   if (b == 0) { return false; }
